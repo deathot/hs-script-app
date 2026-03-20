@@ -91,8 +91,15 @@ object Core {
         CORE_THREAD_POOL.execute {
             try {
                 if ((!force && WorkTimeListener.working) || !lock.tryLock()) return@execute
+                // 跳过macos逻辑, 原逻辑不变
+                val isWin = System.getProperty("os.name").lowercase().contains("win")
+                val canStart = if (isWin) {
+                    ScriptStatus.isValidGameInstallPath && ScriptStatus.isValidPlatformProgramPath
+                } else {
+                    true 
+                }
 
-                if (ScriptStatus.isValidGameInstallPath && ScriptStatus.isValidPlatformProgramPath) {
+                if (canStart) {
                     WorkTimeListener.working = true
                     StarterConfig.starter.start()
                 } else if (!PauseStatus.isPause) {

@@ -72,7 +72,7 @@ object DeckLogListener : AbstractLogListener(GAME_DECKS_LOG_NAME, 0, 1500L, Time
             DECKS.addFirst(deck)
         }
     }
-
+/*
     private fun createDeck(line: String): Deck {
         var l = line
         return Deck(
@@ -80,6 +80,23 @@ object DeckLogListener : AbstractLogListener(GAME_DECKS_LOG_NAME, 0, 1500L, Time
             (logFile!!.readLine()!!.also { l = it }).substring(l.indexOf("#") + 11),
             (logFile!!.readLine()!!.also { l = it }).substring(l.lastIndexOf(" ") + 1)
         )
+    }
+*/
+//  待测试是否兼容?
+    private fun createDeck(line: String): Deck {
+        // 1. 获取卡组名：截取最后一个 "### " 之后的所有内容，并修剪空格
+        val deckName = line.substringAfter("### ").trim()
+
+        // 2. 获取 Deck ID：读下一行，截取最后一个 "# Deck ID: " 之后的内容
+        val idLine = logFile!!.readLine()!!
+        val deckId = idLine.substringAfter("# Deck ID: ").trim()
+
+        // 3. 获取 AAEBA 代码：读下一行，截取最后一个空格之后的内容（即代码本身）
+        val codeLine = logFile!!.readLine()!!
+        val deckCode = codeLine.substringAfterLast(" ").trim()
+
+        println("【Mac 适配识别】卡组: $deckName, ID: $deckId")
+        return Deck(deckName, deckId, deckCode)
     }
 
     override fun dealNewLog() {

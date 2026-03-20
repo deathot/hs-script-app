@@ -21,8 +21,23 @@ import java.util.concurrent.TimeUnit
  */
 class GameStarter : AbstractStarter() {
 
+//  macos跳过此逻辑, win不变
     public override fun execStart() {
         log.info { "开始检查$GAME_CN_NAME" }
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        if (!isWin) {
+            if (GameUtil.isAliveOfGame()) {
+                log.info { "$GAME_CN_NAME 正在运行 (macOS)" }
+                // 在 Mac 上我们不需要 HWND，直接跳到下一步
+                startNextStarter() 
+                return
+            } else {
+                log.warn { "未检测到 $GAME_CN_NAME 进程，请手动启动游戏" }
+                // 如果没开游戏，这里可以根据你的逻辑决定是 return 还是报错
+                return 
+            }
+        }
+
         val gameHWND = ScriptStatus.gameHWND
         if (gameHWND != null && User32.INSTANCE.IsWindow(gameHWND)) {
             next(gameHWND)

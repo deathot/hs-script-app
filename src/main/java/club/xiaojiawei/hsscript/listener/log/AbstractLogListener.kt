@@ -53,13 +53,20 @@ abstract class AbstractLogListener(
     private fun listenNextListener() {
         nextLogListener?.listen()
     }
-
+/*
     private fun waitLogCreated(maxWaitMillisTime: Long = 15_000): LogFile? {
+        val os = System.getProperty("os.name").lowercase()
+        val isMac = os.contains("mac")
         doWhileBlock@ do {
             val start = System.currentTimeMillis()
             if (ScriptStatus.gameLogMode === GameLogModeEnum.DISK) {
                 log.info { "等待创建【${logFileName}】日志" }
-                var latestLogDir = GameUtil.getLatestLogDir()
+                var latestLogDir = if (os.contains("mac")) {
+                    File(System.getProperty("user.home") + "/Library/Logs/Blizzard/Hearthstone")
+                } else {
+                    GameUtil.getLatestLogDir()
+                }
+//                var latestLogDir = GameUtil.getLatestLogDir()
 
                 while (true) {
                     latestLogDir?.listFiles()?.let {
@@ -99,6 +106,95 @@ abstract class AbstractLogListener(
                 return MemoryLogFile(logFileName)
             } else {
                 log.error { "不支持的日志模式: ${ScriptStatus.gameLogMode}" }
+            }
+        } while (false)
+        return null
+    }
+*/
+//  增加macos逻辑, win不变
+    private fun waitLogCreated(maxWaitMillisTime: Long = 15_000): LogFile? {
+        val os = System.getProperty("os.name").lowercase()
+        val isMac = os.contains("mac")
+
+        doWhileBlock@ do {
+            val start = System.currentTimeMillis()
+            if (ScriptStatus.gameLogMode === GameLogModeEnum.DISK) {
+                log.info { "等待创建【${logFileName}】日志" }
+                
+                // --- Mac 动态路径适配开始 ---
+                val latestLogDir = if (isMac) {
+                    val installLogsDir = File("/Applications/Hearthstone/Logs")
+                    
+                    // 核心：找到 Logs 目录下名字最像 Hearthstone_ 开头，且修改时间最新的文件夹
+                    val newestSubDir = installLogsDir.listFiles { file -> 
+                        file.isDirectory && file.name.startsWith("Hearthstone_") 
+                    }?.maxByOrNull { it.lastModified() }
+                    
+                    // 如果找到了那个带时间戳的文件夹就进去，找不到就退回根目录
+                    newestSubDir ?: installLogsDir
+                } else {
+                    GameUtil.getLatestLogDir()
+                }
+                log.info { "【DEBUG】脚本当前锁定的日志目录是: ${latestLogDir?.absolutePath}" }
+                // --- Mac 动态路径适配结束 ---
+
+                if (latestLogDir == null || !latestLogDir.exists()) {
+                    log.error { "无法定位游戏日志目录: ${latestLogDir?.absolutePath}" }
+                    break@doWhileBlock
+                }
+
+                if (isMac) {
+                    val logFile = latestLogDir.resolve(logFileName)
+                    if (!logFile.exists()) {
+                        try {
+                            logFile.createNewFile()
+                        } catch (e: Exception) {
+                            log.error { "创建 Mac 占位日志失败: ${e.message}" }
+                        }
+                    }
+                    log.info { "Mac 环境：追踪到最新日志目录 -> ${latestLogDir.absolutePath}" }
+
+                    // 先正常创建对象
+                    val diskLog = DiskLogFile(logFile.absolutePath)
+                    
+                    // 核心修正：如果是卡组日志，强制把读取位置重置为 0
+                    if (logFileName.contains("Decks", ignoreCase = true)) {
+                        log.info { "【强制扫描】重置指针至文件开头，读取已存在的卡组数据..." }
+                        diskLog.seek(0) // 强制从头开始读
+                    }
+                    
+                    return diskLog
+                }
+
+                // Windows 逻辑保持不变
+                while (true) {
+                    latestLogDir.listFiles()?.let { files ->
+                        for (file in files) {
+                            if (FileUtil.isFileLocked(file.absolutePath)) {
+                                val createLogFile = createLogFile(latestLogDir)
+                                log.info { "已定位游戏【${logFileName}】日志, $createLogFile" }
+                                return DiskLogFile(createLogFile.absolutePath)
+                            }
+                        }
+                    }
+                    if (PauseStatus.isPause || System.currentTimeMillis() - start > maxWaitMillisTime) {
+                        break@doWhileBlock
+                    }
+                    Thread.sleep(100)
+                }
+            } else if (ScriptStatus.gameLogMode === GameLogModeEnum.MEMORY) {
+                // ... (Memory 模式部分)
+                log.info { "等待创建游戏【${logFileName}】日志缓冲区" }
+                if (!LogReader.nativeInit()){
+                    log.error { "日志读取器初始化失败" }
+                    break@doWhileBlock
+                }
+                while (!LogReader.existChannel(logFileName)) {
+                    if (PauseStatus.isPause || System.currentTimeMillis() - start > maxWaitMillisTime) break@doWhileBlock
+                    Thread.sleep(50)
+                }
+                log.info { "已创建游戏【${logFileName}】日志缓冲区" }
+                return MemoryLogFile(logFileName)
             }
         } while (false)
         return null

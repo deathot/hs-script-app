@@ -53,6 +53,7 @@ private fun setLogPath() {
     }
 }
 
+/*
 private fun createProgramLock(): Boolean {
     val name = "${PROGRAM_NAME}.lock"
 
@@ -63,6 +64,18 @@ private fun createProgramLock(): Boolean {
         else -> true
     }
 }
+*/
+private fun createProgramLock(): Boolean {
+    return try {
+        val lockFile = File("${PROGRAM_NAME}.lock")
+        val channel = java.io.RandomAccessFile(lockFile, "rw").channel
+        val lock = channel.tryLock()
+        lock != null
+    } catch (e: Exception) {
+        true
+    }
+}
+
 
 fun main(args: Array<String>) {
     System.setProperty("jna.library.path", "lib")

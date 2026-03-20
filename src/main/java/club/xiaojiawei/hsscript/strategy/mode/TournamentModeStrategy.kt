@@ -130,6 +130,7 @@ object TournamentModeStrategy : AbstractModeStrategy<Any?>() {
 
     private fun clickModeChangeButton() {
         log.info { "点击切换模式按钮" }
+        println("--- 准备执行 CHANGE_MODE_RECT.lClick() ---")
         CHANGE_MODE_RECT.lClick()
     }
 

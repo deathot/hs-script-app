@@ -14,8 +14,14 @@ import java.util.concurrent.TimeUnit
  * @date 2023/7/5 14:39
  */
 class PlatformStarter : AbstractStarter() {
-
+//  macos跳过此逻辑
     public override fun execStart() {
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        if(!isWin) {
+            log.info { "macOS 环境：跳过战网检测，直接尝试下一步" }        
+            next()
+            return
+        }
         if (GameUtil.isAliveOfGame()) {
             next()
             return

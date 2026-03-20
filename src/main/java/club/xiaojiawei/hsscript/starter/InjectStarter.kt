@@ -15,7 +15,7 @@ import club.xiaojiawei.hsscriptbase.config.log
  * @date 2023/7/5 14:38
  */
 class InjectStarter : AbstractStarter() {
-
+/*
     override fun execStart() {
         val mouseControlMode = ConfigExUtil.getMouseControlMode()
         val acHook = ConfigUtil.getBoolean(ConfigEnum.PREVENT_AC)
@@ -34,6 +34,47 @@ class InjectStarter : AbstractStarter() {
             logHook
 //            reductionGameWindowSize
         ) {
+            if (ScriptStatus.gameHWND == null || !injectCheck()) {
+                pause()
+                return
+            }
+            val delay = 200L
+            val maxRetry = 10_000 / delay
+            var retryI = 0
+            while (!CSystemDll.INSTANCE.isConnected() && retryI++ < maxRetry) {
+                Thread.sleep(delay)
+            }
+        } else {
+            log.info { "无需注入" }
+        }
+        startNextStarter()
+    }
+*/
+//  待测试是否兼容
+    override fun execStart() {
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+
+        // --- macOS 核心适配：跳过所有注入和 DLL 逻辑 ---
+        if (!isWin) {
+            log.info { "macOS 环境：跳过 DLL 注入, 使用EVENT模式" }
+            
+            ConfigUtil.putString(ConfigEnum.MOUSE_CONTROL_MODE, MouseControlModeEnum.EVENT.name)
+            startNextStarter()
+            return
+        }
+        // -------------------------------------------
+
+        val mouseControlMode = ConfigExUtil.getMouseControlMode()
+        val acHook = ConfigUtil.getBoolean(ConfigEnum.PREVENT_AC)
+        val mouseHook = mouseControlMode === MouseControlModeEnum.MESSAGE
+        val logHook = ConfigUtil.getInt(ConfigEnum.GAME_LOG_LIMIT) == -1
+        val limitMouseRange = ConfigUtil.getBoolean(ConfigEnum.LIMIT_MOUSE_RANGE)
+        val autoRefreshGameTask = ConfigUtil.getBoolean(ConfigEnum.AUTO_REFRESH_GAME_TASK)
+
+        log.info { "鼠标控制模式：${mouseControlMode.name}" }
+        log.info { "阻止游戏反作弊：$acHook" }
+        
+        if (mouseHook || acHook || limitMouseRange || autoRefreshGameTask || logHook) {
             if (ScriptStatus.gameHWND == null || !injectCheck()) {
                 pause()
                 return

@@ -43,9 +43,18 @@ class GameLogInitializer : AbstractInitializer() {
         }
         return modify
     }
-
+//  增加macos游戏日志定位
     public override fun exec() {
-        val gameLogConfigFile = Path.of(System.getenv("LOCALAPPDATA"), "Blizzard", "Hearthstone", "log.config").toFile()
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        val basePath = if (isWin) {
+        System.getenv("LOCALAPPDATA")
+        } else {
+            System.getProperty("user.home") + "/Library/Preferences"
+        }
+        if(basePath == null) return
+        
+//      val gameLogConfigFile = Path.of(System.getenv("LOCALAPPDATA"), "Blizzard", "Hearthstone", "log.config").toFile()
+        val gameLogConfigFile = Path.of(basePath, "Blizzard", "Hearthstone", "log.config").toFile()
         if (gameLogConfigFile.isDirectory || !gameLogConfigFile.exists()) {
             FileUtil.deleteFile(gameLogConfigFile)
             gameLogConfigFile.parentFile.mkdirs()
@@ -70,13 +79,25 @@ class GameLogInitializer : AbstractInitializer() {
         }
 
         modify = false
+//  增加macos自动识别游戏安装目录
+        var gamePath = ConfigUtil.getString(ConfigEnum.GAME_PATH)
+        if (gamePath.isBlank() && !isWin) {
+            val macDefaultPath = "/Applications/Hearthstone"
+            if (java.io.File(macDefaultPath).exists()) {
+                gamePath = macDefaultPath
+                log.info { "macOS 自动识别游戏安装目录: $gamePath" }
+            }
 
-        val gamePath = ConfigUtil.getString(ConfigEnum.GAME_PATH)
-        if (gamePath.isBlank()) {
-            log.warn { "未设置游戏安装目录，无法修改日志大小限制" }
-            return
+            if (gamePath.isBlank()) {
+                log.warn { "未设置游戏安装目录，无法修改日志大小限制" }
+                return
+            }
         }
-        val clientConfigFile = Path.of(gamePath, "client.config").toFile()
+        val clientConfigFile = if(isWin) {
+            Path.of(gamePath, "client.config").toFile()
+        } else {
+            Path.of(System.getProperty("user.home"), "Library/Preferences/Blizzard/Hearthstone/client.config").toFile()
+        }  
         if (clientConfigFile.isDirectory || !clientConfigFile.exists()) {
             FileUtil.deleteFile(clientConfigFile)
             clientConfigFile.parentFile.mkdirs()

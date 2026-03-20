@@ -45,16 +45,21 @@ class PrepareStarter : AbstractStarter() {
             }
         }
     }
-
+//  待测试是否兼容
     private fun checkGameLogMode() {
-        ScriptStatus.gameLogMode = if (ConfigUtil.getInt(ConfigEnum.GAME_LOG_LIMIT) < 0) {
-            GameUtil.getLatestLogDir()?.let {
-                val modeLog = it.resolve(GAME_MODE_LOG_NAME)
-                if (!modeLog.exists() || !FileUtil.isFileLocked(modeLog.absolutePath) || modeLog.length() < 200) {
-                    GameLogModeEnum.MEMORY
-                } else GameLogModeEnum.DISK
-            } ?: GameLogModeEnum.MEMORY
-        } else GameLogModeEnum.DISK
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        ScriptStatus.gameLogMode = if(isWin) {
+            if(ConfigUtil.getInt(ConfigEnum.GAME_LOG_LIMIT) < 0) {
+                GameUtil.getLatestLogDir()?.let {
+                    val modeLog = it.resolve(GAME_MODE_LOG_NAME)
+                    if (!modeLog.exists() || !FileUtil.isFileLocked(modeLog.absolutePath) || modeLog.length() < 200) {
+                        GameLogModeEnum.MEMORY
+                    } else GameLogModeEnum.DISK
+                } ?: GameLogModeEnum.MEMORY
+            } else GameLogModeEnum.DISK
+        } else {
+            GameLogModeEnum.DISK
+        }
         log.info { "游戏日志读取模式: ${ScriptStatus.gameLogMode}" }
     }
 

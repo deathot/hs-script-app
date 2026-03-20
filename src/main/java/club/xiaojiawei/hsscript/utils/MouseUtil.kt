@@ -11,6 +11,7 @@ import club.xiaojiawei.hsscript.status.ScriptStatus
 import club.xiaojiawei.hsscriptbase.enums.ModeEnum
 import com.sun.jna.platform.win32.WinDef.HWND
 import java.awt.Point
+import club.xiaojiawei.hsscript.utils.SystemUtil
 
 /**
  * 鼠标工具类
@@ -71,7 +72,12 @@ object MouseUtil {
                     )
                     SystemUtil.delayShort()
                 }
-                CSystemDll.INSTANCE.leftClick(pos.x.toLong(), pos.y.toLong(), hwnd, mouseMode)
+//              增加macos此逻辑调用
+                if(System.getProperty("os.name").lowercase().contains("win")) {                    
+                    CSystemDll.INSTANCE.leftClick(pos.x.toLong(), pos.y.toLong(), hwnd, mouseMode)
+                } else {
+                    club.xiaojiawei.hsscript.utils.SystemUtil.mouseClick(pos.x.toInt(), pos.y.toInt())
+                }
                 savePos(pos)
             } finally {
                 DRIVER_LOCK.unlock()
@@ -107,7 +113,12 @@ object MouseUtil {
                     )
                     SystemUtil.delayShort()
                 }
-                CSystemDll.INSTANCE.rightClick(pos.x.toLong(), pos.y.toLong(), hwnd, mouseMode)
+                if(System.getProperty("os.name").lowercase().contains("win")) {                    
+                    CSystemDll.INSTANCE.rightClick(pos.x.toLong(), pos.y.toLong(), hwnd, mouseMode)
+                } else {
+                    club.xiaojiawei.hsscript.utils.SystemUtil.mouseClick(pos.x.toInt(), pos.y.toInt())
+                }
+//                CSystemDll.INSTANCE.rightClick(pos.x.toLong(), pos.y.toLong(), hwnd, mouseMode)
                 savePos(pos)
             } finally {
                 DRIVER_LOCK.unlock()

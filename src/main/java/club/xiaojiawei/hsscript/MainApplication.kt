@@ -164,7 +164,7 @@ class MainApplication : Application() {
             preInit()
             InitializerConfig.initializer.init()
         }.onFailure {
-            log.error { it }
+            it.printStackTrace()
         }
         showMainPage()
 //        testJava()

@@ -12,7 +12,8 @@ import club.xiaojiawei.hsscript.utils.runUI
 import club.xiaojiawei.hsscriptbase.util.RandomUtil
 import java.awt.Point
 import java.util.function.Consumer
-
+import club.xiaojiawei.hsscript.utils.isWindows
+import club.xiaojiawei.hsscriptbase.config.log
 /**
  * @author 肖嘉威 xjw580@qq.com
  * @date 2024/8/28 15:15
@@ -77,14 +78,50 @@ data class GameRect(
      * @param isCancel 执行前先右键取消
      */
     fun lClick(isCancel: Boolean = true) {
-        if (isCancel) cancel()
-        showControlPos()
-        GameUtil.leftButtonClick(getClickPos())
-    }
+        // 跳过macos逻辑, 原逻辑不变
+        if (isCancel) {
+            if (isWindows()) {
+                cancel() 
+            } else {
+                log.info { "Mac 环境暂不执行右键取消" }
+            }
+        }
 
+        if (!isWindows()) {
+            SystemUtil.updateGameRectForMac()
+        }
+
+        showControlPos()
+
+        val pos = getClickPos() 
+        if (isWindows()) {
+            GameUtil.leftButtonClick(pos)
+        } else {
+            // 1. 获取当前按钮对象的名称标识
+            val actionName = this.toString().split("@")[0]
+            
+            // 2. 使用 log.info 记录意图和计算出的原始坐标
+            log.info { "Mac 触发点击准备 | 目标区域: $actionName | 计算坐标: (${pos.x.toInt()}, ${pos.y.toInt()})" }
+            
+            // 3. 执行物理点击
+            SystemUtil.mouseClick(pos.x.toInt(), pos.y.toInt(), "点击区域: $actionName")
+        }
+    }
+/*
     fun rClick() {
         showControlPos()
         GameUtil.rightButtonClick(getClickPos())
+    }
+*/
+    fun rClick() {
+        showControlPos()
+        val pos = getClickPos()
+        if (isWindows()) {
+            GameUtil.rightButtonClick(pos)
+        } else {
+            // macos暂时跳过
+            log.info { "macOS 右键点击: $pos" }
+        }
     }
 
     fun lClickMoveLClick(

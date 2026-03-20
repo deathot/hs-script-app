@@ -614,7 +614,22 @@ object GameUtil {
         }
     }
 
-    fun isAliveOfGame(): Boolean = CSystemDll.INSTANCE.isProcessRunning(GAME_PROGRAM_NAME)
+//    fun isAliveOfGame(): Boolean = CSystemDll.INSTANCE.isProcessRunning(GAME_PROGRAM_NAME)
+//  增加macos此逻辑调用
+    fun isAliveOfGame(): Boolean {
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        return if (isWin) {
+            // Windows 保持原样调用 DLL
+            CSystemDll.INSTANCE.isProcessRunning(GAME_PROGRAM_NAME)
+        } else {
+            try {
+                val process = Runtime.getRuntime().exec(arrayOf("pgrep", "-x", "Hearthstone"))
+                process.waitFor() == 0
+            } catch (e: Exception) {
+                false
+            }
+        }
+    }
 
     fun isAliveOfPlatform(): Boolean = CSystemDll.INSTANCE.isProcessRunning(PLATFORM_PROGRAM_NAME)
 
@@ -757,9 +772,14 @@ object GameUtil {
      * 获取游戏最新日志目录
      */
     fun getLatestLogDir(): File? {
-        val files: Array<File> = getAllLogDir()
-        Arrays.sort(files, Comparator.comparing { obj: File -> obj.name })
-        return files.lastOrNull()
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        return if(isWin) {
+            val files: Array<File> = getAllLogDir()
+            Arrays.sort(files, Comparator.comparing { obj: File -> obj.name })
+            return files.lastOrNull()
+        } else {
+            java.io.File(System.getProperty("user.home") + "/Library/Logs/Hearthstone")
+        }
     }
 
     /**

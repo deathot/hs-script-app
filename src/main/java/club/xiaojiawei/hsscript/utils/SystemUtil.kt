@@ -35,13 +35,19 @@ import java.nio.file.Path
 import java.util.*
 import java.util.function.Consumer
 import kotlin.system.exitProcess
-
+import java.awt.event.InputEvent
 
 /**
  * 系统工具类
  * @author 肖嘉威
  * @date 2022/11/24 17:21
  */
+
+// 选择Windows or Macos
+fun isWindows(): Boolean {
+    return System.getProperty("os.name").lowercase().contains("win")
+}
+
 @Suppress("unused")
 object SystemUtil {
     /**
@@ -79,6 +85,12 @@ object SystemUtil {
         (ConfigUtil.getBoolean(ConfigEnum.SEND_NOTICE) || forceNotify).isTrue {
             Thread.ofVirtual().name("Notice VThread").start(
                 LRunnable {
+                    if (!isWindows()) {
+//                    log.info { "系统通知: $title - $content" } 
+                    Runtime.getRuntime().exec(arrayOf("osascript", "-e", "display notification \"$content\" with title \"$title\""))
+                    return@LRunnable 
+                    }
+
                     val appIDBytes: ByteArray = PROGRAM_NAME.toByteArray(StandardCharsets.UTF_8)
                     val titleBytes = title.toByteArray(StandardCharsets.UTF_8)
                     val msgBytes = content.toByteArray(StandardCharsets.UTF_8)
@@ -109,33 +121,69 @@ object SystemUtil {
             )
         }
     }
+//  新增macos模拟鼠标点击
+    fun mouseClick(x: Int, y: Int, comment: String = "未知动作") {
+        if (!isWindows()) {
+            val rect = club.xiaojiawei.hsscript.status.ScriptStatus.GAME_RECT
+        
+            val xOffset = 8
+            val yOffset = 58 
+            val finalX = x + xOffset
+            val finalY = y + yOffset
+
+            println("""
+                --------------------------------------------------
+                📢 [脚本意图]: $comment
+                🎯 [坐标排查]: 原始($x, $y) -> 实际执行($finalX, $finalY)
+                🖼️ [窗口状态]: L:${rect.left}, T:${rect.top}, W:${rect.right - rect.left}, H:${rect.bottom - rect.top}
+                --------------------------------------------------
+            """.trimIndent())
+
+            ROBOT.mouseMove(finalX, finalY)
+            
+            Thread.sleep(1000) 
+
+            ROBOT.mousePress(InputEvent.BUTTON1_DOWN_MASK)
+            delay(50)
+            ROBOT.mouseRelease(InputEvent.BUTTON1_DOWN_MASK)
+        }
+    }
+
 
     /**
      * 获取窗口
      * @param windowTitle
      * @return
      */
+//  macos跳过此win调用
     fun findHWND(
         className: String? = null,
         windowTitle: String?,
-    ): WinDef.HWND? =
-        User32ExDll.INSTANCE.FindWindowW(
+    ): WinDef.HWND? {
+
+        if (!isWindows()) {
+            return null
+        }
+        return User32ExDll.INSTANCE.FindWindowW(
             if (className == null) null else WString(className),
             if (windowTitle == null) null else WString(windowTitle),
         )
-
+    }
+//  同上    
     fun changeWindowSize(hwnd: WinDef.HWND?, width: Int, height: Int) {
         hwnd ?: return
-
-        User32.INSTANCE.SetWindowPos(
-            hwnd,
-            null,
-            0,
-            0,
-            width,
-            height,
-            SWP_NOMOVE or SWP_NOZORDER
-        )
+        if (!isWindows() || hwnd == null) return
+        if (isWindows()) {
+            User32.INSTANCE.SetWindowPos(
+                hwnd,
+                null,
+                0,
+                0,
+                width,
+                height,
+                SWP_NOMOVE or SWP_NOZORDER
+            )
+        }
     }
 
     /**
@@ -145,6 +193,11 @@ object SystemUtil {
         hwnd: WinDef.HWND?,
         programRECT: WinDef.RECT?,
     ) {
+        if(!isWindows()) {
+            updateGameRectForMac()
+            return
+        }
+
         if (showWindow(hwnd) && !User32.INSTANCE.GetClientRect(hwnd, programRECT)) {
             log.error { "获取窗口尺寸异常，错误代码：" + Kernel32.INSTANCE.GetLastError() }
         }
@@ -179,6 +232,7 @@ object SystemUtil {
      * @param hwnd
      */
     fun showWindow(hwnd: WinDef.HWND?): Boolean {
+        if (!isWindows() || hwnd == null) return false
         if (hwnd == null || !User32.INSTANCE.IsWindow(hwnd)) return false
         if (User32ExDll.INSTANCE.IsIconic(hwnd)) {
             if (!User32.INSTANCE.ShowWindow(hwnd, SW_RESTORE)) {
@@ -321,11 +375,14 @@ object SystemUtil {
         regCommonNameEnum: RegCommonNameEnum?,
         userProgramName: String,
     ): String? {
-        if (regCommonNameEnum == null) {
+        if (!isWindows() || regCommonNameEnum == null) {
             return null
         }
         //        64位程序和32位程序
         var path: String?
+        if (!isWindows()) {
+            return null
+        }
         return if (!Advapi32Util.registryValueExists(
                 WinReg.HKEY_LOCAL_MACHINE,
                 "SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$userProgramName".also {
@@ -372,6 +429,11 @@ object SystemUtil {
         hwnd: WinDef.HWND? = null,
     ) {
         go {
+            if (!isWindows()) {
+            println("[Message]: $text") 
+            return@go 
+            }
+
             CSystemDll.INSTANCE.messageBox(
                 hwnd ?: let {
                     WindowUtil.getStage(WindowEnum.MAIN)?.let {
@@ -462,6 +524,11 @@ object SystemUtil {
 
     @Suppress("DEPRECATION")
     fun openFileAndSelect(path: String) {
+        if(!isWindows()) {
+        Runtime.getRuntime().exec(arrayOf("open", "-R", path))
+        return
+        }
+
         val command = String.format("explorer /select,\"%s\"", path)
         Runtime.getRuntime().exec(command)
     }
@@ -475,6 +542,11 @@ object SystemUtil {
      */
     @Suppress("DEPRECATION")
     fun openFile(path: String) {
+        if (!isWindows()) {
+        Runtime.getRuntime().exec(arrayOf("open", path))
+        return
+        }
+
         Runtime.getRuntime().exec(String.format("explorer \"%s\"", path))
     }
 
@@ -489,6 +561,7 @@ object SystemUtil {
      * 关闭显示器
      */
     fun offScreen() {
+        if(!isWindows()) return 
         User32.INSTANCE.GetForegroundWindow()?.let {
             User32.INSTANCE.SendMessage(it, WM_SYSCOMMAND, WinDef.WPARAM(SC_MONITORPOWER), WinDef.LPARAM(2))
         }
@@ -503,18 +576,17 @@ object SystemUtil {
         hwnd: WinDef.HWND?,
         opacity: Int,
     ) {
-        if (User32.INSTANCE.IsWindow(hwnd)) {
+        if (isWindows() && User32.INSTANCE.IsWindow(hwnd)) {
             val windowLong = User32.INSTANCE.GetWindowLong(hwnd, GWL_EXSTYLE)
             if ((windowLong and WS_EX_LAYERED) == 0) {
                 User32.INSTANCE.SetWindowLong(hwnd, GWL_EXSTYLE, windowLong xor WS_EX_LAYERED)
             }
-
-            User32.INSTANCE.SetLayeredWindowAttributes(
-                hwnd,
-                0,
-                Math.clamp(opacity.toDouble(), 0.0, 255.0).toInt().toByte(),
-                LWA_ALPHA,
-            )
+                User32.INSTANCE.SetLayeredWindowAttributes(
+                    hwnd,
+                    0,
+                    Math.clamp(opacity.toDouble(), 0.0, 255.0).toInt().toByte(),
+                    LWA_ALPHA,
+                )
         }
     }
 
@@ -525,6 +597,9 @@ object SystemUtil {
         val shutdown = shutdown@{
             // 获取当前进程的访问令牌
             val tokenHandle = WinNT.HANDLEByReference()
+            if (!isWindows()) {
+                return@shutdown true
+            }
             if (!Advapi32.INSTANCE.OpenProcessToken(
                     Kernel32.INSTANCE.GetCurrentProcess(),
                     WinNT.TOKEN_ADJUST_PRIVILEGES or WinNT.TOKEN_QUERY,
@@ -587,12 +662,67 @@ object SystemUtil {
     /**
      * 锁屏
      */
-    fun lockScreen(): Boolean = User32.INSTANCE.LockWorkStation().booleanValue()
-
+    fun lockScreen(): Boolean  {
+        if(!isWindows()) return false
+        return User32.INSTANCE.LockWorkStation().booleanValue()
+    }
     fun getCurrentJarFile(): File = File(
         SystemUtil.javaClass.protectionDomain
             .codeSource
             .location
             .toURI()
     )
+
+    /** 
+    * Mac获取窗口坐标
+    */
+    fun getMacHearthstoneRect(): String? {
+        return try {
+            // 直接请求 position 和 size，这两个属性在你刚才的测试中已经确认存在
+            val script = """
+                tell application "System Events"
+                    tell process "Hearthstone"
+                        set pos to position of window "Hearthstone"
+                        set siz to size of window "Hearthstone"
+                        return (item 1 of pos & ", " & item 2 of pos & ", " & item 1 of siz & ", " & item 2 of siz) as string
+                    end tell
+                end tell
+            """.trimIndent()
+            
+            val process = Runtime.getRuntime().exec(arrayOf("osascript", "-e", script))
+            val result = process.inputStream.bufferedReader().readText().trim()
+            
+            // 这里的 result 应该是 "0, 39, 1710, 1068"
+            if (result.isEmpty() || result.contains("error")) null else result
+        } catch (e: Exception) {
+            println("获取坐标异常: ${e.message}")
+            null
+        }
+    }
+
+    fun updateGameRectForMac() {
+        val rectString = getMacHearthstoneRect() ?: return
+        val rect = club.xiaojiawei.hsscript.status.ScriptStatus.GAME_RECT
+
+        try {
+            val data = rectString.split(",").map { it.trim().toInt() }
+            if (data.size == 4) {
+                val x = data[0]
+                val y = data[1]
+                val w = data[2]
+                val h = data[3]
+                
+                rect.left = x
+                rect.top = y + 25
+                rect.right = x + w   // x2 = x + width
+                rect.bottom = y + h  // y2 = y + height
+                
+                println("✅ [Mac 自动定位成功]: Left=${rect.left}, Top=${rect.top}, Width=$w, Height=$h")
+            }
+        } catch (e: Exception) {
+            println("解析失败: ${e.message}")
+        }
+    }
+
+
 }
